@@ -1,0 +1,23 @@
+{
+  "seed": 17,
+  "data_files": [
+    "RUL_FD001.txt",
+    "RUL_FD002.txt",
+    "RUL_FD003.txt",
+    "RUL_FD004.txt",
+    "test_FD001.txt",
+    "test_FD002.txt",
+    "test_FD003.txt",
+    "test_FD004.txt",
+    "train_FD001.txt",
+    "train_FD002.txt",
+    "train_FD003.txt",
+    "train_FD004.txt"
+  ],
+  "fd004_train_engines": 249,
+  "fd004_test_engines": 248,
+  "window_size": 30,
+  "window_stride": 5,
+  "rul_cap": 125,
+  "warning": "HPC/Fan subsets are literature-based hypotheses, not ground-truth labels."
+}
