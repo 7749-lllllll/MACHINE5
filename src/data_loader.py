@@ -1,13 +1,18 @@
-# src/data_loader.py
 import pandas as pd
-from src.config import DATA_DIR, COLUMNS
+from src.config import COLUMNS, DATA_DIR
 
-def load_train():
-    return pd.read_csv(DATA_DIR / "train_FD004.txt", sep=r"\s+", header=None, names=COLUMNS)
 
-def load_test():
-    return pd.read_csv(DATA_DIR / "test_FD004.txt", sep=r"\s+", header=None, names=COLUMNS)
+def _load(name):
+    return pd.read_csv(DATA_DIR / name, sep=r"\s+", header=None, names=COLUMNS)
 
-def load_rul():
-    """仅在 evaluate 阶段调用。predict 阶段严禁调用。"""
-    return pd.read_csv(DATA_DIR / "RUL_FD004.txt", sep=r"\s+", header=None, names=["rul"])
+
+def load_train(fd=4):
+    return _load(f"train_FD{fd:03d}.txt")
+
+
+def load_test(fd=4):
+    return _load(f"test_FD{fd:03d}.txt")
+
+
+def load_rul(fd=4):
+    return pd.read_csv(DATA_DIR / f"RUL_FD{fd:03d}.txt", sep=r"\s+", header=None, names=["rul"])["rul"].to_numpy(dtype=int)

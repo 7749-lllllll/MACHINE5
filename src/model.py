@@ -1,28 +1,30 @@
-# src/model.py
-import torch
-import torch.nn as nn
-from src.config import SENSOR_COLS, HIDDEN_SIZE, NUM_LAYERS, DROPOUT
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor
+from src.config import (HPC_SENSORS, FAN_SENSORS, L2_REGULARIZATION, LEARNING_RATE,
+                        MAX_ITER, MAX_LEAF_NODES, MIN_SAMPLES_LEAF, SEED)
 
-class RegimeRULLSTM(nn.Module):
-    def __init__(self, input_size=len(SENSOR_COLS), regime_vocab=8,
-                 hidden_size=HIDDEN_SIZE, num_layers=NUM_LAYERS, dropout=DROPOUT):
-        super().__init__()
-        self.regime_emb = nn.Embedding(regime_vocab, 8)
-        self.lstm = nn.LSTM(
-            input_size=input_size + 8,
-            hidden_size=hidden_size,
-            num_layers=num_layers,
-            batch_first=True,
-            dropout=dropout if num_layers > 1 else 0.0,
-        )
-        self.head = nn.Sequential(
-            nn.Linear(hidden_size, 32),
-            nn.ReLU(),
-            nn.Linear(32, 1),
-        )
 
-    def forward(self, x, regime):
-        emb = self.regime_emb(regime).unsqueeze(1).expand(-1, x.size(1), -1)
-        x = torch.cat([x, emb], dim=-1)
-        out, _ = self.lstm(x)
-        return self.head(out[:, -1, :]).squeeze(-1)
+def nasa_score(y_true, y_pred):
+    delta = np.asarray(y_pred) - np.asarray(y_true)
+    return float(np.mean(np.where(delta < 0, np.exp(-delta / 10) - 1, np.exp(delta / 13) - 1)))
+
+
+def metrics(y_true, y_pred):
+    error = np.asarray(y_pred) - np.asarray(y_true)
+    return {"RMSE": float(np.sqrt(np.mean(error ** 2))),
+            "Score": nasa_score(y_true, y_pred),
+            "MAE": float(np.mean(np.abs(error))),
+            "bias": float(np.mean(error))}
+
+
+def fit_predict(train, test, sensor_cols, normalization, rul):
+    from src.preprocess import build_windows
+    X, y, units, _ = build_windows(train, sensor_cols, normalization)
+    Xt, yt, test_units, test_regimes = build_windows(test, sensor_cols, normalization, True, rul)
+    model = HistGradientBoostingRegressor(
+        max_iter=MAX_ITER, learning_rate=LEARNING_RATE, max_leaf_nodes=MAX_LEAF_NODES,
+        min_samples_leaf=MIN_SAMPLES_LEAF, l2_regularization=L2_REGULARIZATION,
+        early_stopping=True, validation_fraction=.12, n_iter_no_change=25, random_state=SEED)
+    model.fit(X, y)
+    prediction = np.maximum(0, model.predict(Xt))
+    return prediction, yt, test_units, test_regimes, model.n_iter_, len(X)
